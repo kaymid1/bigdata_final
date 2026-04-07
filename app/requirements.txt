@@ -1,0 +1,11 @@
+streamlit
+streamlit-folium
+folium
+pandas
+thrift
+sqlalchemy
+pydeck
+pyarrow
+impyla
+pyhive
+thrift_sasl
