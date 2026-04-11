@@ -756,6 +756,14 @@ def ensure_demo_database(db_path: Path | str = DEFAULT_DB_PATH, force: bool = Fa
     return resolved
 
 
+def sync_from_lakehouse_bridge(db_path: Path | str = DEFAULT_DB_PATH) -> Path:
+    """Placeholder entrypoint so orchestration can call a single module intent.
+
+    Real bridge sync logic lives in app/bridge/gold_to_sqlite.py.
+    """
+    return Path(db_path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed the forest monitoring SQLite demo database.")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH, help="Output path for the SQLite database file.")

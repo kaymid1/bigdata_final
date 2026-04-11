@@ -4,7 +4,7 @@
 
 -- CREATE DATABASE IF NOT EXISTS lakehouse_silver;
 
--- Dimension: plots/compartments (geometry stored as WKT for demo)
+-- Dimension: plots/compartments (geometry stored as WKT)
 CREATE TABLE IF NOT EXISTS lakehouse_silver.dim_plots (
   plot_id         STRING,
   compartment_id  STRING,
@@ -17,10 +17,12 @@ CREATE TABLE IF NOT EXISTS lakehouse_silver.dim_plots (
 )
 USING DELTA;
 
--- Sensor readings cleaned
+-- Sensor readings cleaned (long format)
 CREATE TABLE IF NOT EXISTS lakehouse_silver.sensor_readings (
   event_ts        TIMESTAMP,
   event_date      DATE,
+  source_event_id STRING,
+  pre_ingest_id   STRING,
   device_id       STRING,
   plot_id         STRING,
   sensor_type     STRING,
@@ -32,7 +34,7 @@ CREATE TABLE IF NOT EXISTS lakehouse_silver.sensor_readings (
 USING DELTA
 PARTITIONED BY (event_date, sensor_type);
 
--- Sensor anomalies (rule-based/outlier detection output)
+-- Sensor anomalies (rule-based output)
 CREATE TABLE IF NOT EXISTS lakehouse_silver.sensor_anomalies (
   anomaly_id      STRING,
   plot_id         STRING,
@@ -46,6 +48,49 @@ CREATE TABLE IF NOT EXISTS lakehouse_silver.sensor_anomalies (
 )
 USING DELTA
 PARTITIONED BY (event_date, sensor_type);
+
+-- Weather standardized at centroid then aligned to plots
+CREATE TABLE IF NOT EXISTS lakehouse_silver.weather_hourly (
+  weather_ts      TIMESTAMP,
+  weather_date    DATE,
+  provider        STRING,
+  lat             DOUBLE,
+  lon             DOUBLE,
+  temp_c          DOUBLE,
+  humidity_pct    DOUBLE,
+  rainfall_mm     DOUBLE,
+  wind_mps        DOUBLE,
+  quality_flag    STRING,
+  ingest_ts       TIMESTAMP
+)
+USING DELTA
+PARTITIONED BY (weather_date);
+
+CREATE TABLE IF NOT EXISTS lakehouse_silver.plot_weather_hourly (
+  weather_ts      TIMESTAMP,
+  weather_date    DATE,
+  plot_id         STRING,
+  temp_c          DOUBLE,
+  humidity_pct    DOUBLE,
+  rainfall_mm     DOUBLE,
+  wind_mps        DOUBLE,
+  quality_flag    STRING,
+  ingest_ts       TIMESTAMP
+)
+USING DELTA
+PARTITIONED BY (weather_date);
+
+CREATE TABLE IF NOT EXISTS lakehouse_silver.plot_weather_daily (
+  date            DATE,
+  plot_id         STRING,
+  rainfall_sum_mm DOUBLE,
+  temp_avg_c      DOUBLE,
+  humidity_avg_pct DOUBLE,
+  wind_avg_mps    DOUBLE,
+  updated_ts      TIMESTAMP
+)
+USING DELTA
+PARTITIONED BY (date);
 
 -- Plot vegetation indices daily (NDVI/EVI)
 CREATE TABLE IF NOT EXISTS lakehouse_silver.plot_veg_index_daily (
@@ -83,7 +128,7 @@ CREATE TABLE IF NOT EXISTS lakehouse_silver.staff_notes_clean (
 USING DELTA
 PARTITIONED BY (note_date);
 
--- Field photos cleaned + tags (rule-based, no AI yet)
+-- Field photos cleaned + tags (rule-based)
 CREATE TABLE IF NOT EXISTS lakehouse_silver.field_photos_clean (
   photo_id        STRING,
   staff_id        STRING,
@@ -102,16 +147,16 @@ CREATE TABLE IF NOT EXISTS lakehouse_silver.field_photos_clean (
 USING DELTA
 PARTITIONED BY (taken_date);
 
--- Unified events for map overlay (from notes/photos/sensor anomalies)
+-- Unified events for map overlay (from notes/photos/sensor anomalies/weather)
 CREATE TABLE IF NOT EXISTS lakehouse_silver.plot_events (
   event_id        STRING,
   plot_id         STRING,
   event_date      DATE,
   event_ts        TIMESTAMP,
-  event_type      STRING,     -- disease/drought/pest/fire/anomaly/report
-  source_type     STRING,     -- note/photo/sensor
-  source_id       STRING,     -- note_id/photo_id/anomaly_id
-  severity        STRING,     -- low/med/high
+  event_type      STRING,
+  source_type     STRING,
+  source_id       STRING,
+  severity        STRING,
   title           STRING,
   detail          STRING,
   lat             DOUBLE,
@@ -120,3 +165,16 @@ CREATE TABLE IF NOT EXISTS lakehouse_silver.plot_events (
 )
 USING DELTA
 PARTITIONED BY (event_date, event_type);
+
+-- Runtime status flattened for UI consumption
+CREATE TABLE IF NOT EXISTS lakehouse_silver.ingestion_runtime_status_latest (
+  component            STRING,
+  status_ts            TIMESTAMP,
+  state                STRING,
+  throughput_per_min   DOUBLE,
+  lag_seconds          BIGINT,
+  last_event_ts        TIMESTAMP,
+  error_count          BIGINT,
+  details_json         STRING
+)
+USING DELTA;

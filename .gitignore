@@ -7,3 +7,16 @@ Thumbs.db
 
 __pycache__/
 *.py[cod]
+
+logs/
+ingest/ingest/output/*.jsonl
+app/data/forest_demo.db
+
+# Local environment/runtime artifacts
+.venv-lakehouse-demo/
+.docker-cli/
+.claude/agents/
+
+# Large runtime dependencies kept locally
+hive/jars/*.jar
+spark/jars/*.jar

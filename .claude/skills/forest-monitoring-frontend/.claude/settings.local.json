@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(chmod +x:*)",
+      "Bash(python:*)",
+      "Bash(bash -n \"D:/Code/final2/final2/run_lakehouse_demo.sh\")",
+      "Bash(bash -n \"D:/Code/final2/final2/kafka/create_topics.sh\")",
+      "Bash(bash -n \"D:/Code/final2/final2/pre_compose.sh\")",
+      "Bash(bash -n \"D:/Code/final2/final2/post_compose.sh\")",
+      "Bash(docker compose:*)",
+      "Bash(docker run:*)",
+      "Bash(docker image inspect:*)",
+      "Bash(MSYS_NO_PATHCONV=1 docker run:*)",
+      "Bash(docker exec minio:*)",
+      "Bash(docker exec spark-master:*)",
+      "Bash(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' docker exec spark-master:*)",
+      "Bash(docker network ls:*)",
+      "Bash(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' docker run:*)",
+      "Bash(s3a://lakehouse/bronze/_db/pre_ingest_events)",
+      "Bash(bash:*)",
+      "Bash(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' bash:*)",
+      "Bash(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' docker exec hive-metastore:*)"
+    ]
+  }
+}

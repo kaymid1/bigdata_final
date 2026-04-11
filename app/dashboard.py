@@ -232,7 +232,7 @@ def render_map_tab(
     with left_col:
         st.markdown("#### Forest Map by Time")
         st.markdown(
-            '<div class="section-note">3x4 grid overlay for a simulated 1 ha acacia block around Bac Tra My. Geometry is demo-grade, but health signals and alert behavior are internally consistent.</div>',
+            '<div class="section-note">5x5 plot overlay for the 1 ha Bac Tra My AOI. Colors and alerts are served from lakehouse Gold outputs through the local serving cache.</div>',
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -536,27 +536,43 @@ def main() -> None:
     inject_styles()
 
     db_path = Path(os.getenv("DEMO_DB_PATH", DEFAULT_DB_PATH))
-    ensure_demo_database(db_path)
+    demo_mode = os.getenv("DEMO_MODE", "lakehouse")
+    if demo_mode == "seed":
+        ensure_demo_database(db_path, force=False)
     repo = get_repository(str(db_path))
 
-    dates = repo.get_available_dates()
-    zones = repo.get_zones()
+    try:
+        dates = repo.get_available_dates()
+        zones = repo.get_zones()
+    except Exception:
+        if demo_mode == "lakehouse":
+            st.error("Serving cache is not ready. Run run_lakehouse_demo.sh (or app/bridge/gold_to_sqlite.py) before opening the dashboard.")
+        else:
+            st.error("Demo database is unavailable. Re-run seed_demo_db.py.")
+        return
+
     zone_options = dict(zip(zones["zone_id"], zones["zone_name"]))
 
     if not dates or zones.empty:
-        st.error("Demo database was created but no records were found.")
+        st.error("Database is ready but no records were found.")
         return
 
-    latest_overview = repo.get_latest_overview().iloc[0]
+    latest_overview_df = repo.get_latest_overview()
+    if latest_overview_df.empty:
+        st.error("No forest summary data found in serving cache.")
+        return
+    latest_overview = latest_overview_df.iloc[0]
+
+    counts = repo.get_data_counts().iloc[0]
 
     st.markdown(
         f"""
         <div class="hero">
             <h1>Quang Nam Forest Command Center</h1>
-            <p>Operational demo for a 1 ha acacia-forest block in Bac Tra My, Quang Nam. The app runs on a seeded SQLite gold layer and simulates daily map snapshots, near-realtime sensor telemetry, and a compact feature registry for analytics teams.</p>
-            <span class="context-pill">12 grid cells / zones</span>
-            <span class="context-pill">30 daily snapshots per zone</span>
-            <span class="context-pill">96 hours of hourly telemetry</span>
+            <p>Operational demo for a 1 ha acacia-forest block in Bac Tra My, Quang Nam. The UI reads from a SQLite serving cache synchronized from Delta Lakehouse Gold tables.</p>
+            <span class="context-pill">{int(counts['zone_count'])} plots / zones</span>
+            <span class="context-pill">{int(counts['snapshot_count'])} daily snapshots</span>
+            <span class="context-pill">{int(counts['sensor_count'])} sensor rows</span>
             <span class="context-pill">Latest overall health {latest_overview['overall_health_score']:.1f}</span>
         </div>
         """,
@@ -589,8 +605,10 @@ def main() -> None:
         )
         st.markdown("### Grid Model")
         st.caption(
-            "The 1 ha forest is modeled as a 3x4 management grid. Each zone owns one primary sensor node for the demo, which keeps the story clear across map, health, and feature-store views."
+            "The 1 ha forest is modeled as a 5x5 grid (25 plots) with 3 sensors per plot (75 total). Runtime ingestion status is synchronized from the lakehouse pipeline."
         )
+
+    runtime_df = repo.get_ingestion_runtime_status()
 
     overview_col, mock_col, db_col = st.columns([0.9, 1.1, 1.0], gap="large")
     with overview_col:
@@ -601,15 +619,34 @@ def main() -> None:
         )
     with mock_col:
         render_mini_card(
-            "Mock data plan",
-            "1,900+ records",
-            "12 zones, 360 daily snapshots, ~1,100 hourly telemetry records, 19 catalog features and alert overlays.",
+            "Lakehouse serving cache",
+            f"{int(counts['event_count'])} event rows",
+            f"Feature rows {int(counts['feature_count'])} with synchronized Gold outputs and runtime ingestion status.",
         )
     with db_col:
         render_mini_card(
-            "SQLite strategy",
-            "Centralized wrapper",
-            "All DB reads go through one repository class built on Python sqlite3 + pandas for maintainable local demo access.",
+            "Serving bridge",
+            "Delta -> SQLite",
+            "All UI reads use the repository wrapper while data is synchronized from Spark Thrift Gold tables.",
+        )
+
+    st.markdown("#### Ingestion Runtime Status")
+    if runtime_df.empty:
+        st.info("No ingestion runtime records available yet.")
+    else:
+        st.dataframe(
+            runtime_df[["status_ts", "component", "state", "throughput_per_min", "lag_seconds", "error_count"]].rename(
+                columns={
+                    "status_ts": "Status TS",
+                    "component": "Component",
+                    "state": "State",
+                    "throughput_per_min": "Throughput/min",
+                    "lag_seconds": "Lag (s)",
+                    "error_count": "Errors",
+                }
+            ),
+            use_container_width=True,
+            hide_index=True,
         )
 
     tabs = st.tabs(["Forest Map by Time", "Forest Health Score Realtime", "Feature Store"])

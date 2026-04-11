@@ -139,7 +139,19 @@ CREATE TABLE data_quality_runs (
   summary_json TEXT NOT NULL
 );
 
+CREATE TABLE ingestion_runtime_status (
+  status_ts TEXT NOT NULL,
+  component TEXT NOT NULL,
+  state TEXT NOT NULL,
+  throughput_per_min REAL NOT NULL,
+  lag_seconds INTEGER NOT NULL,
+  last_event_ts TEXT,
+  error_count INTEGER NOT NULL,
+  details_json TEXT NOT NULL
+);
+
 CREATE INDEX idx_snapshots_date_zone ON zone_daily_snapshots(snapshot_date, zone_id);
 CREATE INDEX idx_sensor_zone_time ON sensor_readings(zone_id, recorded_at);
 CREATE INDEX idx_events_zone_date ON zone_events(zone_id, event_date);
 CREATE INDEX idx_features_zone_date ON feature_values(zone_id, date);
+CREATE INDEX idx_ingest_runtime_component_ts ON ingestion_runtime_status(component, status_ts);

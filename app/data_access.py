@@ -24,6 +24,7 @@ ALLOWED_FEATURE_SOURCES = {
         "evi_mean",
     },
     "feature_values": {
+        "ndvi_mean",
         "ndvi_slope_7d",
         "ndvi_slope_30d",
         "rainfall_sum_7d",
@@ -343,6 +344,10 @@ class ForestDemoRepository:
     def get_recent_alerts(self, days: int = 4) -> pd.DataFrame:
         return self._query(
             """
+            WITH latest_snapshot AS (
+                SELECT MAX(summary_date) AS latest_date
+                FROM forest_daily_summary
+            )
             SELECT
                 e.event_ts,
                 z.zone_name,
@@ -352,7 +357,8 @@ class ForestDemoRepository:
             FROM zone_events e
             JOIN zones z
                 ON z.zone_id = e.zone_id
-            WHERE e.event_date >= date('now', ?)
+            CROSS JOIN latest_snapshot ls
+            WHERE e.event_date >= date(ls.latest_date, ?)
             ORDER BY e.event_ts DESC
             """,
             (f"-{days} day",),
@@ -489,3 +495,49 @@ class ForestDemoRepository:
                 "pk": "primary_key",
             }
         )
+
+    def get_data_counts(self) -> pd.DataFrame:
+        try:
+            return self._query(
+                """
+                SELECT
+                  (SELECT COUNT(*) FROM zones) AS zone_count,
+                  (SELECT COUNT(*) FROM zone_daily_snapshots) AS snapshot_count,
+                  (SELECT COUNT(*) FROM sensor_readings) AS sensor_count,
+                  (SELECT COUNT(*) FROM zone_events) AS event_count,
+                  (SELECT COUNT(*) FROM feature_values) AS feature_count
+                """
+            )
+        except Exception:
+            return pd.DataFrame(
+                [
+                    {
+                        "zone_count": 0,
+                        "snapshot_count": 0,
+                        "sensor_count": 0,
+                        "event_count": 0,
+                        "feature_count": 0,
+                    }
+                ]
+            )
+
+    def get_ingestion_runtime_status(self) -> pd.DataFrame:
+        try:
+            return self._query(
+                """
+                SELECT
+                  status_ts,
+                  component,
+                  state,
+                  throughput_per_min,
+                  lag_seconds,
+                  last_event_ts,
+                  error_count,
+                  details_json
+                FROM ingestion_runtime_status
+                ORDER BY status_ts DESC
+                LIMIT 50
+                """
+            )
+        except Exception:
+            return pd.DataFrame()

@@ -28,6 +28,7 @@ PARTITIONED BY (date);
 -- 2) Map events overlay (fast query by date/type)
 CREATE TABLE IF NOT EXISTS lakehouse_gold.map_events (
   event_date      DATE,
+  event_ts        TIMESTAMP,
   plot_id         STRING,
   event_type      STRING,
   severity        STRING,
@@ -50,23 +51,29 @@ CREATE TABLE IF NOT EXISTS lakehouse_gold.forest_health_daily (
   ndvi_slope_30d      DOUBLE,
   sensor_anomaly_cnt  BIGINT,
   staff_report_cnt    BIGINT,
-  fhi_score           DOUBLE,    -- 0..100
-  fhi_status          STRING,    -- good/warn/bad
+  fire_risk_score     DOUBLE,
+  water_stress_score  DOUBLE,
+  vegetation_density_score DOUBLE,
+  fhi_score           DOUBLE,
+  fhi_status          STRING,
   updated_ts          TIMESTAMP
 )
 USING DELTA
 PARTITIONED BY (date);
 
--- 4) Drill-down snapshot (optional, JSON strings for demo convenience)
+-- 4) Drill-down snapshot
 CREATE TABLE IF NOT EXISTS lakehouse_gold.plot_daily_drilldown (
   date            DATE,
   plot_id         STRING,
   ndvi_mean       DOUBLE,
   evi_mean        DOUBLE,
-  sensor_summary  STRING,   -- JSON string
-  anomalies       STRING,   -- JSON string
-  notes           STRING,   -- JSON string
-  photos          STRING,   -- JSON string
+  temp_avg_c      DOUBLE,
+  humidity_avg_pct DOUBLE,
+  rainfall_sum_mm DOUBLE,
+  sensor_summary  STRING,
+  anomalies       STRING,
+  notes           STRING,
+  photos          STRING,
   updated_ts      TIMESTAMP
 )
 USING DELTA
@@ -89,17 +96,31 @@ CREATE TABLE IF NOT EXISTS lakehouse_gold.features_plot_daily (
   keyword_drought_7d  BIGINT,
   keyword_pest_7d     BIGINT,
   keyword_fire_7d     BIGINT,
+  fire_alert_label    BIGINT,
   updated_ts          TIMESTAMP
 )
 USING DELTA
 PARTITIONED BY (date);
 
--- 6) Data quality runs (optional)
+-- 6) Data quality runs
 CREATE TABLE IF NOT EXISTS lakehouse_gold.data_quality_runs (
   run_id         STRING,
   dataset_name   STRING,
   run_ts         TIMESTAMP,
-  status         STRING,      -- pass/fail
+  status         STRING,
   summary_json   STRING
+)
+USING DELTA;
+
+-- 7) Serving view for frontend ingest runtime simulation
+CREATE TABLE IF NOT EXISTS lakehouse_gold.ingestion_runtime_status (
+  component            STRING,
+  status_ts            TIMESTAMP,
+  state                STRING,
+  throughput_per_min   DOUBLE,
+  lag_seconds          BIGINT,
+  last_event_ts        TIMESTAMP,
+  error_count          BIGINT,
+  details_json         STRING
 )
 USING DELTA;

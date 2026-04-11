@@ -1,0 +1,58 @@
+version: "3.8"
+
+services:
+  pre-ingest-sensor:
+    image: python:3.11-slim
+    container_name: pre-ingest-sensor
+    working_dir: /work
+    volumes:
+      - ./pre_ingest:/work/pre_ingest
+      - ./config:/work/config
+      - ./output:/work/output
+    command: >
+      bash -lc "python /work/pre_ingest/sensor_pre_ingest.py --hours 8760 --start-days-ago 365"
+
+  transmission-weather:
+    image: python:3.11-slim
+    container_name: transmission-weather
+    working_dir: /work
+    volumes:
+      - ./transmission:/work/transmission
+      - ./output:/work/output
+    command: >
+      bash -lc "python /work/transmission/weather_batch_loader.py --days 365"
+
+  transmission-satellite:
+    image: python:3.11-slim
+    container_name: transmission-satellite
+    working_dir: /work
+    volumes:
+      - ./transmission:/work/transmission
+      - ./output:/work/output
+    command: >
+      bash -lc "python /work/transmission/satellite_batch_loader.py --days 365"
+
+  transmission-notes-images:
+    image: python:3.11-slim
+    container_name: transmission-notes-images
+    working_dir: /work
+    volumes:
+      - ./transmission:/work/transmission
+      - ./output:/work/output
+    command: >
+      bash -lc "python /work/transmission/notes_images_batch_loader.py --days 365"
+
+  transmission-sensor:
+    image: python:3.11-slim
+    container_name: transmission-sensor
+    working_dir: /work
+    depends_on:
+      - pre-ingest-sensor
+    volumes:
+      - ./transmission:/work/transmission
+      - ./output:/work/output
+    environment:
+      KAFKA_BROKER: kafka:9092
+      KAFKA_TOPIC: forest_sensor_events
+    command: >
+      bash -lc "pip install -r /work/transmission/requirements.txt && python /work/transmission/sensor_kafka_transmitter.py --kafka-broker kafka:9092 --topic forest_sensor_events --max-events 0"

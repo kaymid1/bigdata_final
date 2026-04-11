@@ -1,0 +1,1 @@
+Use the `forest-monitoring-frontend` subagent for Streamlit dashboard work in this repository, especially map UI, SQLite demo schema, health-score panels, feature-store screens, and SQL access wrapper changes.
